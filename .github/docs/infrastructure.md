@@ -22,6 +22,18 @@ Multi-factor authentication (MFA) is enabled on the root user with a
 TOTP authenticator app, registered as `TeraLink-root`. The root user is
 reserved for account-level tasks only; day-to-day work uses IAM users.
 
+### IAM users
+
+| Item | Value |
+|---|---|
+| User | elias-admin |
+| Group | admins |
+| Group policy | AdministratorAccess (AWS managed) |
+| Console access | Yes, with MFA |
+
+Permissions are attached to the group, not directly to the user, so
+access can be managed by job function.
+
 ## Cost control
 
 A monthly cost budget notifies by email before spend becomes a problem.
@@ -38,3 +50,40 @@ The budget alerts on both actual and forecasted spend, so an unexpected
 cost is caught before the end of the billing period.
 
 Budget data can take up to 24 hours to populate after creation.
+
+## Chatbot API deployment
+
+The FastAPI app runs on AWS Lambda behind an API Gateway HTTP API.
+Mangum adapts API Gateway events to the ASGI app.
+
+| Item | Value |
+|---|---|
+| Lambda function | teralink-chatbot |
+| Runtime | Python 3.12, x86_64 |
+| Handler | app.main.handler |
+| Memory / timeout | 512 MB / 30 seconds |
+| Environment variables | OPENAI_API_KEY |
+| API type | API Gateway HTTP API |
+| Routes | ANY /teralink-chatbot, ANY /{proxy+} |
+| Stage | $default (automatic deployment) |
+| Deployment package | S3 bucket teralink-artifacts-elias (private) |
+
+### Building the deployment package
+
+The package is larger than the 10 MB direct-upload limit, so it is
+uploaded to S3 first. Only runtime dependencies from `requirements.txt`
+are included; development tools are in `requirements-dev.txt`.
+
+    pip install -r requirements.txt --platform manylinux2014_x86_64 --only-binary=:all: --python-version 3.12 --implementation cp --target build
+    Copy-Item -Recurse app build\app
+    python -c "import shutil; shutil.make_archive('lambda', 'zip', 'build')"
+
+Then upload `lambda.zip` to the S3 bucket and update the function code
+from the S3 location.
+
+### Known limitations
+
+- The API is public with no authentication or rate limiting yet; the
+  public URL is not published until rate limiting is in place.
+- Conversation history is stored in memory and is lost when the Lambda
+  environment is recycled.
