@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
@@ -13,11 +15,13 @@ app = FastAPI(
 
 class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=2000)
+    session_id: str | None = None
 
 
 class ChatResponse(BaseModel):
     reply: str
     model: str
+    session_id: str
 
 
 @app.get("/health")
@@ -27,8 +31,9 @@ def health_check():
 
 @app.post("/chat", response_model=ChatResponse)
 def chat(request: ChatRequest):
+    session_id = request.session_id or str(uuid4())
     try:
-        reply = ask_llm(request.message)
+        reply = ask_llm(session_id, request.message)
     except Exception:
         raise HTTPException(status_code=502, detail="LLM provider error")
-    return ChatResponse(reply=reply, model=settings.model_name)
+    return ChatResponse(reply=reply, model=settings.model_name, session_id=session_id)
