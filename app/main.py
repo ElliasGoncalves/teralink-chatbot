@@ -1,6 +1,7 @@
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException
+from mangum import Mangum
 from pydantic import BaseModel, Field
 
 from app.config import settings
@@ -37,3 +38,4 @@ def chat(request: ChatRequest):
     except Exception:
         raise HTTPException(status_code=502, detail="LLM provider error")
     return ChatResponse(reply=reply, model=settings.model_name, session_id=session_id)
+handler = Mangum(app)
