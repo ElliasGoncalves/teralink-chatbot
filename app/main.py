@@ -1,11 +1,16 @@
+from pathlib import Path
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from mangum import Mangum
 from pydantic import BaseModel, Field
 
 from app.config import settings
 from app.llm import ask_llm
+from app.speech import transcribe_audio
+
+ALLOWED_AUDIO_EXTENSIONS = {".mp3", ".wav", ".m4a", ".webm"}
+MAX_AUDIO_BYTES = 5 * 1024 * 1024
 
 app = FastAPI(
     title="Teralink Chatbot API",
@@ -25,6 +30,10 @@ class ChatResponse(BaseModel):
     session_id: str
 
 
+class TranscriptionResponse(BaseModel):
+    text: str
+
+
 @app.get("/health")
 def health_check():
     return {"status": "ok", "environment": settings.app_env}
@@ -38,4 +47,26 @@ def chat(request: ChatRequest):
     except Exception:
         raise HTTPException(status_code=502, detail="LLM provider error")
     return ChatResponse(reply=reply, model=settings.model_name, session_id=session_id)
+
+
+@app.post("/voice/transcribe", response_model=TranscriptionResponse)
+def transcribe(file: UploadFile = File(...)):
+    extension = Path(file.filename or "").suffix.lower()
+    if extension not in ALLOWED_AUDIO_EXTENSIONS:
+        raise HTTPException(status_code=422, detail="Unsupported audio format")
+
+    data = file.file.read()
+    if not data:
+        raise HTTPException(status_code=422, detail="Empty audio file")
+    if len(data) > MAX_AUDIO_BYTES:
+        raise HTTPException(status_code=422, detail="Audio file is larger than 5 MB")
+
+    try:
+        text = transcribe_audio(file.filename, data)
+    except Exception as exc:
+        print(f"STT error: {exc!r}")
+        raise HTTPException(status_code=502, detail="Speech-to-text provider error")
+    return TranscriptionResponse(text=text)
+
+
 handler = Mangum(app)
