@@ -225,3 +225,7 @@ __marimo__/
 # AWS Lambda deployment package
 build/
 lambda.zip
+
+# Local audio test files
+teste-*.mp3
+teste-*.m4a

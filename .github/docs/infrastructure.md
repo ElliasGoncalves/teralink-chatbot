@@ -83,12 +83,11 @@ from the S3 location.
 
 ### Known limitations
 
-- The API is public with no authentication or rate limiting yet; the
-  public URL is not published until rate limiting is in place.
+- The API is public with no authentication yet; usage is limited by API Gateway throttling.
 - Conversation history is stored in memory and is lost when the Lambda
   environment is recycled.
 
-### API protection and custom domain
+## API protection and custom domain
 
 | Item | Value |
 |---|---|
