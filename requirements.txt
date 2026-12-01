@@ -3,3 +3,4 @@ pydantic-settings==2.7.1
 python-dotenv==1.0.1
 openai==3.60.0
 mangum==0.22.0
+python-multipart==0.0.34
