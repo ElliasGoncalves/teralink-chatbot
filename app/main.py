@@ -1,13 +1,13 @@
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, Response, UploadFile
 from mangum import Mangum
 from pydantic import BaseModel, Field
 
 from app.config import settings
 from app.llm import ask_llm
-from app.speech import transcribe_audio
+from app.speech import synthesize_speech, transcribe_audio
 
 ALLOWED_AUDIO_EXTENSIONS = {".mp3", ".wav", ".m4a", ".webm"}
 MAX_AUDIO_BYTES = 5 * 1024 * 1024
@@ -32,6 +32,10 @@ class ChatResponse(BaseModel):
 
 class TranscriptionResponse(BaseModel):
     text: str
+
+
+class SpeakRequest(BaseModel):
+    text: str = Field(..., min_length=1, max_length=2000)
 
 
 @app.get("/health")
@@ -66,7 +70,19 @@ def transcribe(file: UploadFile = File(...)):
     except Exception as exc:
         print(f"STT error: {exc!r}")
         raise HTTPException(status_code=502, detail="Speech-to-text provider error")
+
     return TranscriptionResponse(text=text)
+
+
+@app.post("/voice/speak")
+def speak(request: SpeakRequest):
+    try:
+        audio = synthesize_speech(request.text)
+    except Exception as exc:
+        print(f"TTS error: {exc!r}")
+        raise HTTPException(status_code=502, detail="Text-to-speech provider error")
+
+    return Response(content=audio, media_type="audio/mpeg")
 
 
 handler = Mangum(app)
