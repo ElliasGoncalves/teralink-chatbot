@@ -62,7 +62,7 @@ Mangum adapts API Gateway events to the ASGI app.
 | Runtime | Python 3.12, x86_64 |
 | Handler | app.main.handler |
 | Memory / timeout | 512 MB / 30 seconds |
-| Environment variables | OPENAI_API_KEY |
+| Environment variables | OPENAI_API_KEY, APP_ENV=production |
 | API type | API Gateway HTTP API |
 | Routes | ANY /teralink-chatbot, ANY /{proxy+} |
 | Stage | $default (automatic deployment) |
@@ -87,3 +87,23 @@ from the S3 location.
   public URL is not published until rate limiting is in place.
 - Conversation history is stored in memory and is lost when the Lambda
   environment is recycled.
+
+### API protection and custom domain
+
+| Item | Value |
+|---|---|
+| Throttling ($default stage) | Rate limit 1 request/second, burst limit 5 |
+| Over-limit response | HTTP 429 Too Many Requests |
+| Custom domain | api.teralink.dev (Regional, TLS 1.2) |
+| TLS certificate | AWS Certificate Manager, us-east-2, DNS validation |
+| API mapping | teralink-chatbot-API, stage $default, no base path |
+| DNS provider | Namecheap |
+
+Throttling uses a token bucket: the burst limit is the bucket size and the
+rate limit is how fast it refills. Normal users never notice it; scripts
+sending many requests are rejected before reaching Lambda.
+
+DNS records in Namecheap:
+
+- CNAME for ACM certificate validation (required for automatic renewal)
+- CNAME `api` pointing to the API Gateway regional domain name
